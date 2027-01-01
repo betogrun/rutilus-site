@@ -2,7 +2,7 @@
 
 source "https://rubygems.org"
 
-gem "rutilus", path: "/home/alberto/projects/rutilus"
+gem "rutilus", "~> 0.3.0"
 
 group :development, :test do
   gem "minitest", "~> 5.25"

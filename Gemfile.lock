@@ -1,13 +1,9 @@
-PATH
-  remote: /home/alberto/projects/rutilus
-  specs:
-    rutilus (0.2.0)
-
 GEM
   remote: https://rubygems.org/
   specs:
     minitest (5.27.0)
     rake (13.4.2)
+    rutilus (0.3.0)
 
 PLATFORMS
   ruby
@@ -16,7 +12,7 @@ PLATFORMS
 DEPENDENCIES
   minitest (~> 5.25)
   rake (~> 13.2)
-  rutilus!
+  rutilus (~> 0.3.0)
 
 BUNDLED WITH
    2.6.9
