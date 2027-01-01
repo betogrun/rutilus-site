@@ -40,10 +40,10 @@ class AppTest < Minitest::Test
     assert_equal 200, res[:status]
     assert_equal "application/javascript; charset=utf-8", res[:headers]["content-type"]
     assert_equal "public, max-age=3600", res[:headers]["cache-control"]
-    assert_includes res[:body], 'classList.add("js")'
     assert_includes res[:body], "rutilus-theme"
     assert_includes res[:body], "prefers-color-scheme: light"
     refute_includes res[:body], "localStorage.setItem"
+    refute_includes res[:body], 'classList.add("js")'
   end
 
   def test_status_returns_live_runtime_metadata_json
@@ -78,6 +78,7 @@ class AppTest < Minitest::Test
     assert_includes res[:headers]["cache-control"], "public"
     assert_includes res[:body], "rutilus-theme"
     assert_includes res[:body], "data-code-tab"
+    assert_includes res[:body], 'classList.add("js")'
   end
 
   def test_unknown_route_returns_404_with_security_headers

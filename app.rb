@@ -39,7 +39,6 @@ SVG
 THEME_JS = <<~JS.freeze
   (() => {
     const root = document.documentElement;
-    root.classList.add("js");
 
     let theme = null;
     try {
@@ -173,6 +172,9 @@ APP_JS = <<~JS.freeze
         activateTab(tabButtons[next]);
       });
     });
+
+    // Enable interactive controls only after all handlers are attached.
+    document.documentElement.classList.add("js");
   })();
 JS
 
