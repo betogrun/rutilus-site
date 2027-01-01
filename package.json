@@ -1,0 +1,23 @@
+{
+  "name": "rutilus-site",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "cf dev",
+    "build": "cf build",
+    "deploy": "cf deploy",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@ruby/3.4-wasm-wasi": "^2.11.2",
+    "@ruby/wasm-wasi": "^2.11.2"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.2.3",
+    "@cloudflare/workers-types": "^4.20260101.0",
+    "cf": "^1.4.0",
+    "typescript": "^5.8.0",
+    "vite": "^8.4.6"
+  }
+}
