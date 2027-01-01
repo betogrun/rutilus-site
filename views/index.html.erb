@@ -3,9 +3,19 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Rutilus — Ruby logic. Native edge I/O.</title>
-  <meta name="description" content="Rutilus is a lightweight, Hono-inspired Ruby web framework built on a Sans-I/O Fiber effect architecture for Cloudflare Workers via ruby.wasm." />
+  <title>Rutilus — Ruby apps on the edge.</title>
+  <meta name="description" content="Build and deploy real Ruby apps to the edge — starting with Cloudflare Workers today. Familiar Ruby routes, native edge storage and HTTP, and one CLI to ship." />
   <meta name="theme-color" content="#080708" />
+  <!-- Synchronous on purpose: applies the theme before first paint. -->
+  <script src="/theme.js"></script>
+  <link rel="canonical" href="https://rutilus.dev/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Rutilus — Ruby apps on the edge." />
+  <meta property="og:description" content="Build and deploy real Ruby apps to the edge — starting with Cloudflare Workers today." />
+  <meta property="og:url" content="https://rutilus.dev/" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Rutilus — Ruby apps on the edge." />
+  <meta name="twitter:description" content="Build and deploy real Ruby apps to the edge — starting with Cloudflare Workers today." />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -25,8 +35,10 @@
       --ink-strong: #ffffff;
       --muted: #93858a;
       --ruby: #e63946;
-      --ruby-hover: #f04754;
       --ruby-soft: rgba(230, 57, 70, 0.14);
+      --btn-ruby: #d32f3d;
+      --btn-ruby-hover: #b82432;
+      --tab-active: #ff5c68;
       --gold: #f59e42;
       --ok: #4ade80;
       --code-bg: #0c0a0b;
@@ -34,7 +46,7 @@
       --tok-str: #ffd166;
       --tok-sym: #f59e42;
       --tok-const: #f4d3a1;
-      --tok-com: #6e6267;
+      --tok-com: #8a7d82;
       --font-sans: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
       --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
     }
@@ -50,9 +62,11 @@
       --ink-strong: #0d090b;
       --muted: #615559;
       --ruby: #c81e32;
-      --ruby-hover: #a91628;
       --ruby-soft: rgba(200, 30, 50, 0.08);
-      --gold: #b85d0b;
+      --btn-ruby: #c81e32;
+      --btn-ruby-hover: #a91628;
+      --tab-active: var(--ruby);
+      --gold: #a65308;
       --ok: #15803d;
       --code-bg: #151113;
       --tok-kw: #ff7b89;
@@ -163,6 +177,8 @@
       text-transform: uppercase;
       padding: 5px 10px;
       cursor: pointer;
+      box-sizing: content-box;
+      min-width: 9ch;
       transition: border-color 0.12s ease, color 0.12s ease;
     }
 
@@ -255,6 +271,8 @@
       padding: 4px 9px;
       cursor: pointer;
       flex-shrink: 0;
+      box-sizing: content-box;
+      min-width: 13ch;
     }
 
     .copy-btn:hover {
@@ -280,16 +298,16 @@
       text-transform: uppercase;
       letter-spacing: 0.07em;
       border: 1px solid transparent;
-      transition: all 0.12s ease;
+      transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
     }
 
     .btn-red {
-      background: var(--ruby);
+      background: var(--btn-ruby);
       color: #ffffff;
     }
 
     .btn-red:hover {
-      background: var(--ruby-hover);
+      background: var(--btn-ruby-hover);
     }
 
     .btn-line {
@@ -383,6 +401,10 @@
       color: var(--gold);
       text-transform: uppercase;
       letter-spacing: 0.09em;
+      white-space: nowrap;
+      margin: 0;
+      /* 19ch for the longest title, plus the letter-spacing that ch ignores. */
+      min-width: calc(19ch + 19 * 0.09em);
     }
 
     .tabs {
@@ -400,6 +422,7 @@
       font-family: var(--font-mono);
       font-size: 11px;
       padding: 4px 9px;
+      min-height: 24px;
       cursor: pointer;
     }
 
@@ -407,8 +430,13 @@
     .tab-btn:hover { color: var(--ink); }
     .tab-btn.active {
       background: var(--ruby-soft);
-      color: var(--ruby);
+      color: var(--tab-active);
       font-weight: 600;
+    }
+
+    .code-stack {
+      flex: 1;
+      min-width: 0;
     }
 
     .code-surface {
@@ -425,7 +453,44 @@
       flex: 1;
     }
 
+    .code-stack > .code-surface {
+      min-width: 0;
+      width: 100%;
+    }
+
     .code-surface[hidden] { display: none; }
+
+    /* With JS, panels share one grid cell so switching tabs never shifts layout. */
+    html.js .code-stack { display: grid; }
+    html.js .code-stack > .code-surface { grid-area: 1 / 1; }
+
+    html.js .code-stack > .code-surface[hidden] {
+      display: block;
+      visibility: hidden;
+      pointer-events: none;
+      user-select: none;
+    }
+
+    /* Without JS, hide inert controls and list every example. */
+    html:not(.js) .tabs,
+    html:not(.js) #copyCli,
+    html:not(.js) #themeToggle { display: none; }
+
+    html:not(.js) .code-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* flex: none stops scrollable panels from collapsing in the column. */
+    html:not(.js) .code-stack > .code-surface { flex: none; }
+
+    html:not(.js) .code-stack > .code-surface[hidden] {
+      display: block;
+      visibility: visible;
+      pointer-events: auto;
+      user-select: auto;
+    }
 
     .kw { color: var(--tok-kw); }
     .str { color: var(--tok-str); }
@@ -508,6 +573,29 @@
 
     .foot-links a { text-decoration: none; }
     .foot-links a:hover { color: var(--gold); }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+    @media (max-width: 860px) {
+      .topbar { position: static; }
+      .cli-cmd { white-space: normal; word-break: break-word; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0.01ms !important; }
+    }
   </style>
   <script src="/app.js" defer></script>
 </head>
@@ -545,13 +633,13 @@
 
       <div class="nav-group">
         <nav class="nav-links" aria-label="Primary">
-          <a href="/" class="active">[HOME]</a>
+          <a href="/" class="active" aria-current="page">[HOME]</a>
           <a href="/status">[STATUS]</a>
           <a href="https://github.com/betogrun/rutilus" target="_blank" rel="noopener">[GITHUB &#8599;]</a>
           <a href="https://rubygems.org/gems/rutilus" target="_blank" rel="noopener">[RUBYGEMS &#8599;]</a>
         </nav>
 
-        <button class="theme-btn" id="themeToggle" type="button" aria-label="Toggle light and dark theme" aria-pressed="false">
+        <button class="theme-btn" id="themeToggle" type="button" aria-label="Switch to light theme">
           [LIGHT]
         </button>
       </div>
@@ -560,17 +648,18 @@
     <main>
       <section class="hero-grid">
         <div class="hero-left">
-          <div class="kicker">SANS-I/O RUBY FRAMEWORK &middot; CLOUDFLARE WORKERS</div>
-          <h1>Ruby logic.<br/>Native edge I/O.</h1>
+          <div class="kicker">RUBY WEB FRAMEWORK &middot; EDGE &amp; WEBASSEMBLY</div>
+          <h1>Ruby apps<br/>on the edge.</h1>
           <p class="sub">
-            A lightweight, Hono-inspired Ruby web framework for Cloudflare Workers.
-            Write synchronous Ruby with Sans-I/O Fiber effects, run native CRuby tests
-            in milliseconds, and deploy straight to the edge.
+            Build and deploy real Ruby apps to the edge &mdash; starting with Cloudflare
+            Workers today. Familiar Ruby routes, native edge storage and HTTP,
+            and one CLI to ship.
           </p>
 
           <div class="cli-box">
             <div class="cli-cmd"><span class="prompt">$</span> gem install rutilus &amp;&amp; rutilus new my-app</div>
             <button class="copy-btn" id="copyCli" type="button" data-copy="gem install rutilus &amp;&amp; rutilus new my-app">Copy</button>
+            <span class="sr-only" id="copyStatus" role="status"></span>
           </div>
 
           <div class="btns">
@@ -580,22 +669,22 @@
           </div>
         </div>
 
-        <aside class="hero-right" aria-label="Runtime metrics">
+        <aside class="hero-right" aria-label="Platform highlights">
           <div class="metric">
-            <div class="val"><em>~60</em> ms</div>
-            <div class="lbl">Warm Edge Round-Trip (GRU)</div>
+            <div class="val">Ruby <em><%= ruby_version %></em></div>
+            <div class="lbl">Real CRuby + Stdlib (WASM)</div>
           </div>
           <div class="metric">
-            <div class="val"><em>~10</em> ms</div>
-            <div class="lbl">Native CRuby Test Suite</div>
+            <div class="val"><em>Zero</em> JS Glue</div>
+            <div class="lbl">Just app.rb, Ship to Edge</div>
+          </div>
+          <div class="metric">
+            <div class="val"><em>Portable</em> Core</div>
+            <div class="lbl">Cloudflare Workers First</div>
           </div>
           <div class="metric">
             <div class="val"><em>$0</em> / mo</div>
             <div class="lbl">Cloudflare Workers Free Tier</div>
-          </div>
-          <div class="metric">
-            <div class="val">Ruby <em><%= ruby_version %></em></div>
-            <div class="lbl">Full Stdlib + Safe ERB (WASM)</div>
           </div>
         </aside>
       </section>
@@ -603,30 +692,47 @@
       <section class="code-row">
         <div class="pane">
           <div class="pane-top">
-            <div class="pane-hdr" id="codeTitle">01 // app.rb</div>
+            <h2 class="pane-hdr" id="codeTitle">01 // app.rb</h2>
             <div class="tabs" role="tablist" aria-label="Code examples">
-              <button class="tab-btn active" type="button" role="tab" aria-selected="true" data-code-tab="routing" data-code-title="01 // app.rb">Routing</button>
-              <button class="tab-btn" type="button" role="tab" aria-selected="false" data-code-tab="effects" data-code-title="01 // parallel_effects.rb">Effects</button>
-              <button class="tab-btn" type="button" role="tab" aria-selected="false" data-code-tab="erb" data-code-title="01 // views/index.html.erb">Safe ERB</button>
-              <button class="tab-btn" type="button" role="tab" aria-selected="false" data-code-tab="testing" data-code-title="01 // test/app_test.rb">Minitest</button>
+              <button class="tab-btn active" type="button" role="tab" id="tab-app" aria-controls="panel-app" aria-selected="true" tabindex="0" data-code-tab="app" data-code-title="01 // app.rb">App</button>
+              <button class="tab-btn" type="button" role="tab" id="tab-middleware" aria-controls="panel-middleware" aria-selected="false" tabindex="-1" data-code-tab="middleware" data-code-title="01 // middleware.rb">Middleware</button>
+              <button class="tab-btn" type="button" role="tab" id="tab-parallel" aria-controls="panel-parallel" aria-selected="false" tabindex="-1" data-code-tab="parallel" data-code-title="01 // edge_io.rb">Parallel I/O</button>
+              <button class="tab-btn" type="button" role="tab" id="tab-storage" aria-controls="panel-storage" aria-selected="false" tabindex="-1" data-code-tab="storage" data-code-title="01 // storage.rb">Storage</button>
             </div>
           </div>
 
-          <pre class="code-surface" data-code-panel="routing"><span class="kw">require</span> <span class="str">"rutilus"</span>
-<span class="const">APP</span> = <span class="const">Rutilus</span>::<span class="const">App</span>.new(views: <span class="str">"views"</span>)
-<span class="const">APP</span>.use(&amp;<span class="const">Rutilus</span>::<span class="const">Middleware</span>.secure_headers)
+          <div class="code-stack">
+            <pre class="code-surface" data-code-panel="app" role="tabpanel" id="panel-app" aria-labelledby="tab-app" tabindex="0"><span class="kw">require</span> <span class="str">"rutilus"</span>
 
-<span class="const">APP</span>.get <span class="str">"/posts/:slug"</span> <span class="kw">do</span> |c|
-  post = c.d1_first(
-    <span class="sym">:DB</span>,
-    <span class="str">"SELECT * FROM posts WHERE slug = ?"</span>,
-    [c.req.param(<span class="sym">:slug</span>)]
-  )
-  <span class="kw">next</span> c.not_found <span class="kw">unless</span> post
-  c.json(post)
+<span class="const">APP</span> = <span class="const">Rutilus</span>::<span class="const">App</span>.new
+
+<span class="const">APP</span>.get <span class="str">"/"</span> <span class="kw">do</span> |c|
+  c.text(<span class="str">"Hello from Ruby on the edge!"</span>)
+<span class="kw">end</span>
+
+<span class="const">APP</span>.get <span class="str">"/hello/:name"</span> <span class="kw">do</span> |c|
+  c.json({
+    message: <span class="str">"Hello, #{c.req.param(:name)}!"</span>,
+    ruby: <span class="const">RUBY_VERSION</span>
+  })
 <span class="kw">end</span></pre>
 
-          <pre class="code-surface" data-code-panel="effects" hidden><span class="const">APP</span>.get <span class="str">"/dashboard"</span> <span class="kw">do</span> |c|
+            <pre class="code-surface" data-code-panel="middleware" role="tabpanel" id="panel-middleware" aria-labelledby="tab-middleware" tabindex="0" hidden><span class="com"># Onion middleware around every request</span>
+<span class="const">APP</span>.use <span class="kw">do</span> |c, nxt|
+  res = nxt.call
+  res.with_header(<span class="str">"x-powered-by"</span>, <span class="str">"Rutilus"</span>)
+<span class="kw">end</span>
+
+<span class="com"># Mount modular sub-apps under a prefix</span>
+api = <span class="const">Rutilus</span>::<span class="const">App</span>.new
+api.get <span class="str">"/health"</span> <span class="kw">do</span> |c|
+  c.json({ ok: <span class="kw">true</span> })
+<span class="kw">end</span>
+
+<span class="const">APP</span>.route(<span class="str">"/api"</span>, api)</pre>
+
+            <pre class="code-surface" data-code-panel="parallel" role="tabpanel" id="panel-parallel" aria-labelledby="tab-parallel" tabindex="0" hidden><span class="com"># Run concurrent edge I/O in synchronous Ruby</span>
+<span class="const">APP</span>.get <span class="str">"/dashboard"</span> <span class="kw">do</span> |c|
   profile, stats = c.parallel([
     <span class="const">Rutilus</span>::<span class="const">Effect</span>.kv_get(binding: <span class="sym">:USERS</span>, key: <span class="str">"me"</span>),
     <span class="const">Rutilus</span>::<span class="const">Effect</span>.fetch(url: <span class="str">"https://api.example.com/stats"</span>)
@@ -635,67 +741,60 @@
   c.json({ profile: profile, stats: stats })
 <span class="kw">end</span></pre>
 
-          <pre class="code-surface" data-code-panel="erb" hidden><span class="com">&lt;%# Auto-escaped by default — XSS safe %&gt;</span>
-&lt;h1&gt;Hello, &lt;%= user_name %&gt;&lt;/h1&gt;
+            <pre class="code-surface" data-code-panel="storage" role="tabpanel" id="panel-storage" aria-labelledby="tab-storage" tabindex="0" hidden><span class="com"># Query Cloudflare D1 (SQLite) synchronously</span>
+<span class="const">APP</span>.get <span class="str">"/posts/:slug"</span> <span class="kw">do</span> |c|
+  post = c.d1_first(
+    <span class="sym">:DB</span>,
+    <span class="str">"SELECT * FROM posts WHERE slug = ?"</span>,
+    [c.req.param(<span class="sym">:slug</span>)]
+  )
+  <span class="kw">next</span> c.not_found <span class="kw">unless</span> post
+  c.json(post)
+<span class="kw">end</span>
 
-<span class="com">&lt;%# Explicit opt-in for trusted HTML %&gt;</span>
-&lt;div class="badge"&gt;&lt;%= raw(svg_mark) %&gt;&lt;/div&gt;
-
-<span class="com"># Rendered from a route with layout:</span>
-c.erb(
-  <span class="sym">:index</span>,
-  layout: <span class="sym">:application</span>,
-  locals: { user_name: <span class="str">"World"</span>, svg_mark: <span class="str">"&lt;svg&gt;...&lt;/svg&gt;"</span> }
-)</pre>
-
-          <pre class="code-surface" data-code-panel="testing" hidden>runner = <span class="const">Rutilus</span>::<span class="const">TestRunner</span>.new(
-  <span class="const">APP</span>,
-  handlers: {
-    d1_first: -&gt;(_) { { <span class="str">"slug"</span> =&gt; <span class="str">"hello"</span>, <span class="str">"title"</span> =&gt; <span class="str">"Edge Ruby"</span> } }
-  }
-)
-
-res = runner.get(<span class="str">"/posts/hello"</span>)
-assert_equal 200, res[<span class="sym">:status</span>]</pre>
+<span class="com"># Zero-copy object streaming from R2</span>
+<span class="const">APP</span>.get <span class="str">"/files/:name"</span> <span class="kw">do</span> |c|
+  key = c.safe_path(<span class="str">"public"</span>, c.req.param(<span class="sym">:name</span>))
+  <span class="kw">next</span> c.not_found <span class="kw">unless</span> key
+  c.r2_stream(<span class="sym">:FILES</span>, key)
+<span class="kw">end</span></pre>
+          </div>
         </div>
 
         <div class="pane">
           <div class="pane-top">
-            <div class="pane-hdr">02 // CLI &amp; Verification</div>
+            <h2 class="pane-hdr">02 // From zero to live</h2>
           </div>
-          <pre class="code-surface"><span class="com"># Scaffold and install dependencies</span>
-$ gem install rutilus &amp;&amp; rutilus new my-app
-$ cd my-app &amp;&amp; bundle install &amp;&amp; npm install
+          <pre class="code-surface" tabindex="0"><span class="com"># 1. Create a new Ruby edge app</span>
+$ gem install rutilus
+$ rutilus new my-app &amp;&amp; cd my-app
+$ bundle install &amp;&amp; npm install
 
-<span class="com"># Fast local tests in native CRuby (no WASM boot)</span>
-$ bundle exec rutilus test
-<span class="ok">73 runs, 330 assertions, 0 failures (0.018s)</span>
+<span class="com"># 2. Develop locally</span>
+$ bundle exec rutilus dev
+<span class="ok">Ready on http://localhost:5173</span>
 
-<span class="com"># Auto-generates .rutilus/ host and bundles WASM</span>
-$ bundle exec rutilus build
-<span class="ok">ruby+stdlib.wasm  30.4 MiB | gzip 9.0 MiB</span>
-
-<span class="com"># Ship directly to Cloudflare Workers</span>
+<span class="com"># 3. Deploy to the edge (Cloudflare Workers)</span>
 $ bundle exec rutilus deploy
-<span class="ok">Live at https://rutilus.dev</span></pre>
+<span class="ok">Live at https://my-app.workers.dev</span></pre>
         </div>
       </section>
 
       <section class="pillars">
         <article class="pillar">
-          <div class="pillar-idx">01 // ARCHITECTURE</div>
-          <h2>Sans-I/O Fiber Effects</h2>
-          <p>Routes stay synchronous and readable. Whenever Ruby needs D1, KV, R2, or HTTP fetch, it yields a pure effect object to the host runtime.</p>
+          <div class="pillar-idx">01 // FAMILIAR RUBY</div>
+          <h2>Pure Ruby, zero JS glue</h2>
+          <p>Hono-inspired routing, middleware, ERB templates, and modular sub-apps on Ruby <%= ruby_version %>. Keep your app in <code>app.rb</code> while the CLI builds the WebAssembly host automatically.</p>
         </article>
         <article class="pillar">
-          <div class="pillar-idx">02 // TOOLCHAIN</div>
-          <h2>Ruby-First Edge Toolchain</h2>
-          <p>Install one RubyGem and run <code>rutilus new</code>, <code>test</code>, <code>dev</code>, <code>build</code>, and <code>deploy</code>. The Cloudflare Workers runtime bridge is generated automatically.</p>
+          <div class="pillar-idx">02 // PORTABLE EDGE CORE</div>
+          <h2>Cloudflare today, multi-runtime by design</h2>
+          <p>Your Ruby code stays decoupled from the host runtime. Ship natively on Cloudflare Workers with D1, KV, R2, and parallel <code>fetch</code> today, ready for new edge targets tomorrow.</p>
         </article>
         <article class="pillar">
-          <div class="pillar-idx">03 // RELIABILITY</div>
-          <h2>Millisecond Minitest Parity</h2>
-          <p>Test full middleware chains, auto-escaping ERB views, and parallel effect fans in native CRuby using deterministic mock effect handlers.</p>
+          <div class="pillar-idx">03 // FAST WORKFLOW</div>
+          <h2>Local dev to global edge</h2>
+          <p>Run fast tests in native CRuby without waiting for WASM, iterate locally with <code>rutilus dev</code>, and publish straight to the edge with <code>rutilus deploy</code>.</p>
         </article>
       </section>
     </main>

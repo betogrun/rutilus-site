@@ -34,10 +34,33 @@ FAVICON_SVG = <<~SVG.freeze
   </svg>
 SVG
 
+# Render-blocking theme boot served at /theme.js. Runs before first paint and
+# never writes to localStorage, so the OS preference applies until the user chooses.
+THEME_JS = <<~JS.freeze
+  (() => {
+    const root = document.documentElement;
+    root.classList.add("js");
+
+    let theme = null;
+    try {
+      theme = localStorage.getItem("rutilus-theme");
+    } catch (_) {}
+
+    if (theme !== "light" && theme !== "dark") {
+      const prefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
+      theme = prefersLight ? "light" : "dark";
+    }
+
+    root.setAttribute("data-theme", theme);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", theme === "dark" ? "#080708" : "#f7f4f0");
+  })();
+JS
+
 # Progressive enhancement script served at /app.js (keeps CSP script-src strictly 'self').
 APP_JS = <<~JS.freeze
   (() => {
-    // Theme toggle with localStorage persistence.
+    // Theme toggle. /theme.js has already applied the initial theme.
     const themeBtn = document.getElementById("themeToggle");
     const themeMeta = document.querySelector('meta[name="theme-color"]');
 
@@ -45,30 +68,42 @@ APP_JS = <<~JS.freeze
       document.documentElement.setAttribute("data-theme", theme);
       if (themeBtn) {
         themeBtn.textContent = theme === "dark" ? "[LIGHT]" : "[DARK]";
-        themeBtn.setAttribute("aria-pressed", String(theme === "light"));
+        themeBtn.setAttribute("aria-label", theme === "dark" ? "Switch to light theme" : "Switch to dark theme");
       }
       if (themeMeta) {
         themeMeta.setAttribute("content", theme === "dark" ? "#080708" : "#f7f4f0");
       }
-      try {
-        localStorage.setItem("rutilus-theme", theme);
-      } catch (_) {}
     }
 
-    try {
-      const saved = localStorage.getItem("rutilus-theme");
-      if (saved === "light" || saved === "dark") applyTheme(saved);
-    } catch (_) {}
+    // Sync the button with the current theme without persisting it.
+    applyTheme(document.documentElement.getAttribute("data-theme"));
 
     if (themeBtn) {
       themeBtn.addEventListener("click", () => {
         const current = document.documentElement.getAttribute("data-theme");
-        applyTheme(current === "dark" ? "light" : "dark");
+        const next = current === "dark" ? "light" : "dark";
+        applyTheme(next);
+        try {
+          localStorage.setItem("rutilus-theme", next);
+        } catch (_) {}
       });
     }
 
     // Copy install command button.
     const copyBtn = document.getElementById("copyCli");
+    const copyStatus = document.getElementById("copyStatus");
+    let copyReset;
+
+    function showCopyResult(label, message) {
+      copyBtn.textContent = label;
+      if (copyStatus) copyStatus.textContent = message;
+      window.clearTimeout(copyReset);
+      copyReset = window.setTimeout(() => {
+        copyBtn.textContent = "Copy";
+        if (copyStatus) copyStatus.textContent = "";
+      }, 1600);
+    }
+
     if (copyBtn) {
       copyBtn.addEventListener("click", async () => {
         const cmd = copyBtn.getAttribute("data-copy") || "gem install rutilus && rutilus new my-app";
@@ -77,7 +112,7 @@ APP_JS = <<~JS.freeze
             throw new Error("Clipboard API unavailable");
           }
           await navigator.clipboard.writeText(cmd);
-          copyBtn.textContent = "Copied";
+          showCopyResult("Copied", "Copied install command");
         } catch (_) {
           const cliEl = copyBtn.previousElementSibling;
           if (cliEl && window.getSelection && document.createRange) {
@@ -87,37 +122,55 @@ APP_JS = <<~JS.freeze
             sel.removeAllRanges();
             sel.addRange(range);
           }
-          copyBtn.textContent = "Copy failed";
+          showCopyResult("Copy failed", "Copy failed; command selected");
         }
-        window.setTimeout(() => {
-          copyBtn.textContent = "Copy";
-        }, 1600);
       });
     }
 
     // Interactive code example tabs (toggles server-rendered <pre> panels without innerHTML).
-    const tabButtons = document.querySelectorAll("[data-code-tab]");
+    const tabButtons = Array.from(document.querySelectorAll("[data-code-tab]"));
     const tabPanels = document.querySelectorAll("[data-code-panel]");
     const codeTitle = document.getElementById("codeTitle");
 
-    tabButtons.forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const target = btn.getAttribute("data-code-tab");
-        const title = btn.getAttribute("data-code-title");
+    function activateTab(btn) {
+      const target = btn.getAttribute("data-code-tab");
+      const title = btn.getAttribute("data-code-title");
 
-        tabButtons.forEach((b) => {
-          const active = b === btn;
-          b.classList.toggle("active", active);
-          b.setAttribute("aria-selected", String(active));
-        });
+      tabButtons.forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle("active", active);
+        b.setAttribute("aria-selected", String(active));
+        b.setAttribute("tabindex", active ? "0" : "-1");
+      });
 
-        tabPanels.forEach((panel) => {
-          panel.hidden = panel.getAttribute("data-code-panel") !== target;
-        });
+      tabPanels.forEach((panel) => {
+        panel.hidden = panel.getAttribute("data-code-panel") !== target;
+      });
 
-        if (codeTitle && title) {
-          codeTitle.textContent = title;
-        }
+      if (codeTitle && title) {
+        codeTitle.textContent = title;
+      }
+    }
+
+    tabButtons.forEach((btn, index) => {
+      btn.addEventListener("click", () => activateTab(btn));
+
+      // Arrow keys wrap around; Home and End jump to the ends.
+      btn.addEventListener("keydown", (event) => {
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+
+        const count = tabButtons.length;
+        const next = {
+          ArrowLeft: (index - 1 + count) % count,
+          ArrowRight: (index + 1) % count,
+          Home: 0,
+          End: count - 1
+        }[event.key];
+        if (next === undefined) return;
+
+        event.preventDefault();
+        tabButtons[next].focus();
+        activateTab(tabButtons[next]);
       });
     });
   })();
@@ -165,6 +218,17 @@ APP.get "/favicon.svg" do
       "cache-control" => "public, max-age=86400"
     },
     body: FAVICON_SVG
+  )
+end
+
+APP.get "/theme.js" do
+  Rutilus::Response.new(
+    status: 200,
+    headers: {
+      "content-type" => "application/javascript; charset=utf-8",
+      "cache-control" => "public, max-age=3600"
+    },
+    body: THEME_JS
   )
 end
 

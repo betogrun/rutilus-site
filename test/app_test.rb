@@ -19,13 +19,31 @@ class AppTest < Minitest::Test
     assert_includes csp, "script-src 'self'"
     refute_includes csp, "script-src 'unsafe-inline'"
 
-    assert_includes res[:body], "Ruby logic."
-    assert_includes res[:body], "Native edge I/O."
+    assert_includes res[:body], "Ruby apps"
+    assert_includes res[:body], "on the edge."
     assert_includes res[:body], "v#{Rutilus::VERSION}"
     assert_includes res[:body], "RUBY #{RUBY_VERSION}"
     assert_includes res[:body], "SERVED LIVE BY RUTILUS #{Rutilus::VERSION}"
     assert_includes res[:body], 'href="/favicon.svg"'
     assert_includes res[:body], 'src="/app.js"'
+    assert_includes res[:body], '<script src="/theme.js"></script>'
+    assert_includes res[:body], "Cloudflare Workers Free Tier"
+    assert_includes res[:body], "bundle install"
+    assert_includes res[:body], 'role="tabpanel"'
+    assert_includes res[:body], 'rel="canonical"'
+    assert_includes res[:body], 'aria-current="page"'
+  end
+
+  def test_theme_js_serves_pre_paint_theme_boot_script
+    res = Rutilus::TestRunner.new(APP).get("/theme.js")
+
+    assert_equal 200, res[:status]
+    assert_equal "application/javascript; charset=utf-8", res[:headers]["content-type"]
+    assert_equal "public, max-age=3600", res[:headers]["cache-control"]
+    assert_includes res[:body], 'classList.add("js")'
+    assert_includes res[:body], "rutilus-theme"
+    assert_includes res[:body], "prefers-color-scheme: light"
+    refute_includes res[:body], "localStorage.setItem"
   end
 
   def test_status_returns_live_runtime_metadata_json
@@ -77,35 +95,53 @@ class AppTest < Minitest::Test
     end
 
     sandbox = Module.new
-    sandbox.module_eval(snippets.fetch("routing"))
-    sandbox.module_eval(snippets.fetch("effects"))
+    sandbox.module_eval(snippets.fetch("app"))
+    sandbox.module_eval(snippets.fetch("middleware"))
+    sandbox.module_eval(snippets.fetch("parallel"))
+    sandbox.module_eval(snippets.fetch("storage"))
     example_app = sandbox.const_get(:APP)
 
-    # Verify the Minitest snippet runs directly against the Routing snippet.
-    test_body = snippets.fetch("testing").sub("assert_equal 200, res[:status]", "res")
-    post_res = sandbox.module_eval(test_body)
-    assert_equal 200, post_res[:status]
-    assert_equal({ "slug" => "hello", "title" => "Edge Ruby" }, JSON.parse(post_res[:body]))
-
-    # Verify the Effects snippet runs cleanly against the pinned gem.
-    effects_runner = Rutilus::TestRunner.new(
+    runner = Rutilus::TestRunner.new(
       example_app,
       handlers: {
         kv_get: ->(_) { "alberto" },
-        fetch: ->(_) { { status: 200, body: "ok" } }
+        fetch: ->(_) { { status: 200, body: "ok" } },
+        d1_first: ->(_) { { "slug" => "hello", "title" => "Edge Ruby" } }
       }
     )
-    dash_res = effects_runner.get("/dashboard")
+
+    # Verify the App snippet routes and Middleware response header.
+    root_res = runner.get("/")
+    assert_equal 200, root_res[:status]
+    assert_equal "Hello from Ruby on the edge!", root_res[:body]
+    assert_equal "Rutilus", root_res[:headers]["x-powered-by"]
+
+    hello_res = runner.get("/hello/ruby")
+    assert_equal 200, hello_res[:status]
+    assert_equal({ "message" => "Hello, ruby!", "ruby" => RUBY_VERSION }, JSON.parse(hello_res[:body]))
+
+    # Verify the mounted sub-app from the Middleware snippet.
+    health_res = runner.get("/api/health")
+    assert_equal 200, health_res[:status]
+    assert_equal({ "ok" => true }, JSON.parse(health_res[:body]))
+    assert_equal "Rutilus", health_res[:headers]["x-powered-by"]
+
+    # Verify the Parallel I/O snippet.
+    dash_res = runner.get("/dashboard")
     assert_equal 200, dash_res[:status]
     assert_equal({ "profile" => "alberto", "stats" => { "status" => 200, "body" => "ok" } }, JSON.parse(dash_res[:body]))
 
-    # Verify the Safe ERB snippet renders cleanly with its documented locals.
-    erb_template = snippets.fetch("erb").split("# Rendered").first
-    rendered = Rutilus::Template.render(
-      erb_template,
-      locals: { user_name: "<script>x</script>", svg_mark: "<svg>ok</svg>" }
-    )
-    assert_includes rendered, "&lt;script&gt;x&lt;/script&gt;"
-    assert_includes rendered, "<svg>ok</svg>"
+    # Verify the Storage snippet (D1 query + zero-copy R2 stream + path traversal block).
+    post_res = runner.get("/posts/hello")
+    assert_equal 200, post_res[:status]
+    assert_equal({ "slug" => "hello", "title" => "Edge Ruby" }, JSON.parse(post_res[:body]))
+
+    file_res = runner.get("/files/logo.svg")
+    assert_equal "r2_stream", file_res[:type]
+    assert_equal "FILES", file_res[:binding]
+    assert_equal "public/logo.svg", file_res[:key]
+
+    bad_file_res = runner.get("/files/..%2Fsecret")
+    assert_equal 404, bad_file_res[:status]
   end
 end
