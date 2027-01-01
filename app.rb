@@ -73,10 +73,21 @@ APP_JS = <<~JS.freeze
       copyBtn.addEventListener("click", async () => {
         const cmd = copyBtn.getAttribute("data-copy") || "gem install rutilus && rutilus new my-app";
         try {
+          if (!navigator.clipboard || typeof navigator.clipboard.writeText !== "function") {
+            throw new Error("Clipboard API unavailable");
+          }
           await navigator.clipboard.writeText(cmd);
           copyBtn.textContent = "Copied";
         } catch (_) {
-          copyBtn.textContent = "Ready";
+          const cliEl = copyBtn.previousElementSibling;
+          if (cliEl && window.getSelection && document.createRange) {
+            const range = document.createRange();
+            range.selectNodeContents(cliEl);
+            const sel = window.getSelection();
+            sel.removeAllRanges();
+            sel.addRange(range);
+          }
+          copyBtn.textContent = "Copy failed";
         }
         window.setTimeout(() => {
           copyBtn.textContent = "Copy";

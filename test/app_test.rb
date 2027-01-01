@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "cgi"
 require "json"
 require "minitest/autorun"
 require_relative "../app"
@@ -67,5 +68,44 @@ class AppTest < Minitest::Test
     assert_equal 404, res[:status]
     assert_equal "Not Found", res[:body]
     assert_equal "nosniff", res[:headers]["x-content-type-options"]
+  end
+
+  def test_displayed_code_examples_execute_cleanly_against_rutilus
+    html = Rutilus::TestRunner.new(APP).get("/")[:body]
+    snippets = html.scan(/<pre class="code-surface" data-code-panel="(\w+)"[^>]*>(.*?)<\/pre>/m).to_h do |name, body|
+      [name, CGI.unescapeHTML(body.gsub(/<[^>]+>/, ""))]
+    end
+
+    sandbox = Module.new
+    sandbox.module_eval(snippets.fetch("routing"))
+    sandbox.module_eval(snippets.fetch("effects"))
+    example_app = sandbox.const_get(:APP)
+
+    # Verify the Minitest snippet runs directly against the Routing snippet.
+    test_body = snippets.fetch("testing").sub("assert_equal 200, res[:status]", "res")
+    post_res = sandbox.module_eval(test_body)
+    assert_equal 200, post_res[:status]
+    assert_equal({ "slug" => "hello", "title" => "Edge Ruby" }, JSON.parse(post_res[:body]))
+
+    # Verify the Effects snippet runs cleanly against the pinned gem.
+    effects_runner = Rutilus::TestRunner.new(
+      example_app,
+      handlers: {
+        kv_get: ->(_) { "alberto" },
+        fetch: ->(_) { { status: 200, body: "ok" } }
+      }
+    )
+    dash_res = effects_runner.get("/dashboard")
+    assert_equal 200, dash_res[:status]
+    assert_equal({ "profile" => "alberto", "stats" => { "status" => 200, "body" => "ok" } }, JSON.parse(dash_res[:body]))
+
+    # Verify the Safe ERB snippet renders cleanly with its documented locals.
+    erb_template = snippets.fetch("erb").split("# Rendered").first
+    rendered = Rutilus::Template.render(
+      erb_template,
+      locals: { user_name: "<script>x</script>", svg_mark: "<svg>ok</svg>" }
+    )
+    assert_includes rendered, "&lt;script&gt;x&lt;/script&gt;"
+    assert_includes rendered, "<svg>ok</svg>"
   end
 end

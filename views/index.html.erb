@@ -627,12 +627,12 @@
 <span class="kw">end</span></pre>
 
           <pre class="code-surface" data-code-panel="effects" hidden><span class="const">APP</span>.get <span class="str">"/dashboard"</span> <span class="kw">do</span> |c|
-  profile, stats = c.parallel(
-    <span class="const">Rutilus</span>::<span class="const">Effect</span>.kv_get(<span class="sym">:USERS</span>, <span class="str">"me"</span>),
+  profile, stats = c.parallel([
+    <span class="const">Rutilus</span>::<span class="const">Effect</span>.kv_get(binding: <span class="sym">:USERS</span>, key: <span class="str">"me"</span>),
     <span class="const">Rutilus</span>::<span class="const">Effect</span>.fetch(url: <span class="str">"https://api.example.com/stats"</span>)
-  )
+  ])
 
-  c.json(profile: profile, stats: stats)
+  c.json({ profile: profile, stats: stats })
 <span class="kw">end</span></pre>
 
           <pre class="code-surface" data-code-panel="erb" hidden><span class="com">&lt;%# Auto-escaped by default — XSS safe %&gt;</span>
@@ -642,13 +642,18 @@
 &lt;div class="badge"&gt;&lt;%= raw(svg_mark) %&gt;&lt;/div&gt;
 
 <span class="com"># Rendered from a route with layout:</span>
-c.erb(<span class="sym">:index</span>, layout: <span class="sym">:application</span>, locals: { user_name: <span class="str">"World"</span> })</pre>
+c.erb(
+  <span class="sym">:index</span>,
+  layout: <span class="sym">:application</span>,
+  locals: { user_name: <span class="str">"World"</span>, svg_mark: <span class="str">"&lt;svg&gt;...&lt;/svg&gt;"</span> }
+)</pre>
 
-          <pre class="code-surface" data-code-panel="testing" hidden>runner = <span class="const">Rutilus</span>::<span class="const">TestRunner</span>.new(<span class="const">APP</span>) <span class="kw">do</span> |effect|
-  <span class="kw">case</span> effect.type
-  <span class="kw">when</span> <span class="sym">:d1_first</span> <span class="kw">then</span> { <span class="str">"slug"</span> =&gt; <span class="str">"hello"</span>, <span class="str">"title"</span> =&gt; <span class="str">"Edge Ruby"</span> }
-  <span class="kw">end</span>
-<span class="kw">end</span>
+          <pre class="code-surface" data-code-panel="testing" hidden>runner = <span class="const">Rutilus</span>::<span class="const">TestRunner</span>.new(
+  <span class="const">APP</span>,
+  handlers: {
+    d1_first: -&gt;(_) { { <span class="str">"slug"</span> =&gt; <span class="str">"hello"</span>, <span class="str">"title"</span> =&gt; <span class="str">"Edge Ruby"</span> } }
+  }
+)
 
 res = runner.get(<span class="str">"/posts/hello"</span>)
 assert_equal 200, res[<span class="sym">:status</span>]</pre>
