@@ -173,15 +173,16 @@
 
     .hero-grid {
       display: grid;
-      grid-template-columns: 1.24fr 0.76fr;
+      grid-template-columns: minmax(0, 1.24fr) minmax(0, 0.76fr);
       border-bottom: 1px solid var(--line);
     }
 
     @media (max-width: 860px) {
-      .hero-grid { grid-template-columns: 1fr; }
+      .hero-grid { grid-template-columns: minmax(0, 1fr); }
     }
 
     .hero-left {
+      min-width: 0;
       padding: 52px 32px;
       border-right: 1px solid var(--line);
     }
@@ -303,6 +304,7 @@
     }
 
     .hero-right {
+      min-width: 0;
       display: grid;
       grid-template-rows: repeat(4, 1fr);
       background: var(--panel);
@@ -343,15 +345,16 @@
 
     .code-row {
       display: grid;
-      grid-template-columns: 1.08fr 0.92fr;
+      grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
       border-bottom: 1px solid var(--line);
     }
 
     @media (max-width: 860px) {
-      .code-row { grid-template-columns: 1fr; }
+      .code-row { grid-template-columns: minmax(0, 1fr); }
     }
 
     .pane {
+      min-width: 0;
       padding: 26px 32px;
       display: flex;
       flex-direction: column;
@@ -416,6 +419,7 @@
       font-family: var(--font-mono);
       font-size: 12.5px;
       line-height: 1.68;
+      max-width: 100%;
       overflow-x: auto;
       margin: 0;
       flex: 1;
@@ -432,15 +436,16 @@
 
     .pillars {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       border-bottom: 1px solid var(--line);
     }
 
     @media (max-width: 860px) {
-      .pillars { grid-template-columns: 1fr; }
+      .pillars { grid-template-columns: minmax(0, 1fr); }
     }
 
     .pillar {
+      min-width: 0;
       padding: 28px 32px;
       border-right: 1px solid var(--line);
       background: var(--panel);
@@ -473,6 +478,12 @@
       font-size: 14px;
       color: var(--muted);
       margin: 0;
+    }
+
+    .pillar code {
+      font-family: var(--font-mono);
+      font-size: 0.88em;
+      color: var(--ink);
     }
 
     .foot {
@@ -552,8 +563,9 @@
           <div class="kicker">SANS-I/O RUBY FRAMEWORK &middot; CLOUDFLARE WORKERS</div>
           <h1>Ruby logic.<br/>Native edge I/O.</h1>
           <p class="sub">
-            Zero C-extensions. Zero Wrangler. Zero separate npm package. Write synchronous Ruby
-            with Fiber effects, test natively in milliseconds, deploy straight to Cloudflare Workers.
+            A lightweight, Hono-inspired Ruby web framework for Cloudflare Workers.
+            Write synchronous Ruby with Sans-I/O Fiber effects, run native CRuby tests
+            in milliseconds, and deploy straight to the edge.
           </p>
 
           <div class="cli-box">
@@ -605,7 +617,11 @@
 <span class="const">APP</span>.use(&amp;<span class="const">Rutilus</span>::<span class="const">Middleware</span>.secure_headers)
 
 <span class="const">APP</span>.get <span class="str">"/posts/:slug"</span> <span class="kw">do</span> |c|
-  post = c.d1_first(<span class="sym">:DB</span>, <span class="str">"SELECT * FROM posts WHERE slug = ?"</span>, [c.req.param(<span class="sym">:slug</span>)])
+  post = c.d1_first(
+    <span class="sym">:DB</span>,
+    <span class="str">"SELECT * FROM posts WHERE slug = ?"</span>,
+    [c.req.param(<span class="sym">:slug</span>)]
+  )
   <span class="kw">next</span> c.not_found <span class="kw">unless</span> post
   c.json(post)
 <span class="kw">end</span></pre>
@@ -668,8 +684,8 @@ $ bundle exec rutilus deploy
         </article>
         <article class="pillar">
           <div class="pillar-idx">02 // TOOLCHAIN</div>
-          <h2>Single-Gem Host Generation</h2>
-          <p>The Cloudflare TypeScript bridge ships inside the RubyGem. No dual-registry version drift and no hand-maintained Wrangler boilerplate.</p>
+          <h2>Ruby-First Edge Toolchain</h2>
+          <p>Install one RubyGem and run <code>rutilus new</code>, <code>test</code>, <code>dev</code>, <code>build</code>, and <code>deploy</code>. The Cloudflare Workers runtime bridge is generated automatically.</p>
         </article>
         <article class="pillar">
           <div class="pillar-idx">03 // RELIABILITY</div>
