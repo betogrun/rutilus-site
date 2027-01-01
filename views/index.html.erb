@@ -3,13 +3,296 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title><%= app_name %> — Rutilus</title>
+  <title>Rutilus — Lightweight Sans-I/O Ruby Web Framework for Cloudflare Workers</title>
+  <meta name="description" content="Rutilus is a lightweight, Hono-inspired Ruby web framework built on a Sans-I/O Fiber effect architecture for Cloudflare Workers via ruby.wasm." />
+  <meta name="theme-color" content="#0d0b0c" />
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0d0b0c;
+      --surface: #161214;
+      --surface-2: #1d171a;
+      --border: rgba(255, 255, 255, 0.09);
+      --ink: #f4eeef;
+      --muted: #a6999c;
+      --flame: #e8452c;
+      --gold: #f59e42;
+      --glow: rgba(232, 69, 44, 0.18);
+      --code-kw: #ff7b61;
+      --code-str: #f6c177;
+      --code-sym: #c4a7e7;
+      --code-cmt: #7e7074;
+      --code-const: #ebbcba;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(900px 420px at 50% -80px, var(--glow), transparent 70%),
+        var(--bg);
+      color: var(--ink);
+      font: 16px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    main {
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 64px 24px 80px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 18px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--flame), var(--gold));
+      box-shadow: 0 0 10px var(--flame);
+    }
+
+    h1 {
+      font-size: clamp(2.4rem, 6vw, 3.4rem);
+      line-height: 1.08;
+      letter-spacing: -0.03em;
+      margin: 0 0 12px;
+      background: linear-gradient(120deg, #fff 30%, var(--gold) 72%, var(--flame) 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .etymology {
+      color: var(--muted);
+      font-style: italic;
+      margin: 0 0 20px;
+      font-size: 15px;
+    }
+
+    .lead {
+      font-size: 1.12rem;
+      color: var(--ink);
+      margin: 0 0 28px;
+      max-width: 65ch;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 44px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 18px;
+      border-radius: 8px;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 14px;
+      transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--flame), #c9331d);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .btn-primary:hover { transform: translateY(-1px); }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--ink);
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover {
+      border-color: rgba(232, 69, 44, 0.45);
+      transform: translateY(-1px);
+    }
+
+    section {
+      margin-top: 40px;
+    }
+
+    h2 {
+      font-size: 1.25rem;
+      letter-spacing: -0.015em;
+      margin: 0 0 14px;
+      color: var(--ink);
+    }
+
+    p { margin: 0 0 14px; color: var(--muted); }
+    p strong, li strong { color: var(--ink); }
+
+    ul {
+      margin: 0;
+      padding-left: 20px;
+      display: grid;
+      gap: 10px;
+      color: var(--muted);
+    }
+
+    code {
+      font-family: ui-monospace, "Cascadia Code", Menlo, Consolas, monospace;
+      font-size: 0.9em;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 2px 6px;
+      border-radius: 5px;
+      color: var(--ink);
+    }
+
+    pre {
+      margin: 0;
+      padding: 20px 22px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      overflow-x: auto;
+      line-height: 1.55;
+    }
+
+    pre code {
+      background: none;
+      border: 0;
+      padding: 0;
+      font-size: 13.5px;
+    }
+
+    .kw { color: var(--code-kw); }
+    .str { color: var(--code-str); }
+    .sym { color: var(--code-sym); }
+    .cmt { color: var(--code-cmt); }
+    .const { color: var(--code-const); }
+
+    .install {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 14px 18px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-family: ui-monospace, Menlo, Consolas, monospace;
+      font-size: 14px;
+    }
+
+    footer {
+      margin-top: 56px;
+      padding-top: 22px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    footer a {
+      color: var(--muted);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    footer a:hover { color: var(--ink); }
+  </style>
 </head>
 <body>
   <main>
-    <h1><%= app_name %></h1>
-    <p>Running on <strong>Rutilus <%= version %></strong> (Ruby <%= ruby_version %>).</p>
-    <p><a href="/status">Check /status JSON</a></p>
+    <div class="badge">
+      <span class="dot" aria-hidden="true"></span>
+      <span>v<%= version %> &middot; Live on Ruby <%= ruby_version %></span>
+    </div>
+
+    <h1>Rutilus</h1>
+    <p class="etymology">From Latin <strong>rutilus</strong> &mdash; glowing red, fiery red.</p>
+
+    <p class="lead">
+      A lightweight, Hono-inspired Ruby web framework built on a
+      <strong>Sans-I/O Fiber effect architecture</strong> for
+      <strong>Cloudflare Workers</strong> via <code>ruby.wasm</code>.
+    </p>
+
+    <div class="actions">
+      <a class="btn btn-primary" href="https://github.com/betogrun/rutilus">GitHub Repository</a>
+      <a class="btn btn-secondary" href="https://rubygems.org/gems/rutilus">RubyGems (v<%= version %>)</a>
+      <a class="btn btn-secondary" href="/status">Live /status JSON</a>
+    </div>
+
+    <div class="install">
+      <span>$ gem install rutilus</span>
+      <span>$ rutilus new my-app &amp;&amp; cd my-app</span>
+      <span>$ bundle exec rutilus dev</span>
+    </div>
+
+    <section>
+      <h2>Why Sans-I/O + Fibers?</h2>
+      <p>
+        Instead of coupling Ruby application code directly to JavaScript bridges or platform-specific I/O:
+      </p>
+      <ul>
+        <li><strong>Your Ruby code is the brain:</strong> routing, onion middleware, safe auto-escaping ERB, auth, and validation run as pure Ruby inside a <code>Fiber</code>.</li>
+        <li><strong>I/O is yielded as pure effect descriptors:</strong> helpers like <code>c.d1_first(...)</code>, <code>c.kv_get(...)</code>, <code>c.fetch(...)</code>, and <code>c.parallel(...)</code> pause the Fiber with <code>Fiber.yield(effect)</code>.</li>
+        <li><strong>A thin host executes I/O natively:</strong> the Cloudflare Worker runs <code>await env.DB</code>, <code>await env.KV</code>, <code>await env.ASSETS</code>, and <code>Promise.all(...)</code>, then resumes the Fiber.</li>
+        <li><strong>Zero-copy R2 streaming:</strong> returning <code>c.r2_stream(:ASSETS, key)</code> streams large objects directly from Cloudflare R2 to the browser without copying bytes into WASM memory.</li>
+        <li><strong>Millisecond local tests:</strong> <code>Rutilus::TestRunner</code> runs the exact same app in native CRuby with in-memory effect handlers &mdash; no Node or WASM required.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Quick Example</h2>
+      <pre><code><span class="kw">require</span> <span class="str">"rutilus"</span>
+
+app = <span class="const">Rutilus</span>::<span class="const">App</span>.new(views: <span class="str">"views"</span>)
+app.use(&amp;<span class="const">Rutilus</span>::<span class="const">Middleware</span>.secure_headers)
+
+app.get <span class="str">"/"</span> <span class="kw">do</span> |c|
+  c.erb(<span class="sym">:index</span>, locals: { version: <span class="const">Rutilus</span>::<span class="const">VERSION</span>, ruby_version: <span class="const">RUBY_VERSION</span> })
+<span class="kw">end</span>
+
+app.get <span class="str">"/posts/:slug"</span> <span class="kw">do</span> |c|
+  post = c.d1_first(<span class="sym">:DB</span>, <span class="str">"SELECT * FROM posts WHERE slug = ?"</span>, [c.req.param(<span class="sym">:slug</span>)])
+  <span class="kw">next</span> c.not_found(<span class="str">"Post not found"</span>) <span class="kw">unless</span> post
+
+  c.json(post)
+<span class="kw">end</span>
+
+app.get <span class="str">"/files/*path"</span> <span class="kw">do</span> |c|
+  key = c.safe_path(<span class="str">"public"</span>, c.req.param(<span class="sym">:path</span>))
+  <span class="kw">next</span> c.not_found <span class="kw">unless</span> key
+
+  c.r2_stream(<span class="sym">:ASSETS</span>, key)
+<span class="kw">end</span></code></pre>
+    </section>
+
+    <footer>
+      <span>MIT License &middot; Served live by Rutilus <%= version %> on Ruby <%= ruby_version %> via Cloudflare Workers.</span>
+      <span>
+        <a href="https://github.com/betogrun/rutilus">Framework</a> &middot;
+        <a href="https://github.com/betogrun/rutilus-site">Site Source</a> &middot;
+        <a href="https://rubygems.org/gems/rutilus">RubyGems</a> &middot;
+        <a href="/status">/status</a>
+      </span>
+    </footer>
   </main>
 </body>
 </html>
